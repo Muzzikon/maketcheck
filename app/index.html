@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Проверьте правки между двумя версиями макета и сохраните отчёт.">
+  <title>МакетЧек — сверка правок</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner"><a class="brand" href="./"><i aria-hidden="true"></i>МакетЧек</a>
+      <span class="top-note">Проверка макетов</span>
+    </div>
+  </header>
+  <main class="shell">
+    <nav aria-label="Этапы проверки" class="steps">
+      <button data-step="files" aria-current="step">1. Файлы</button>
+      <button data-step="regions" disabled>2. Разметка</button>
+      <button data-step="result" disabled>3. Результат</button>
+    </nav>
+    <section id="files">
+      <div class="section-head"><div><h1 tabindex="-1">Откройте две версии макета</h1>
+        <p>Сверьте новую версию с исходной перед отправкой клиенту.</p></div>
+        <button class="secondary" id="demo">Открыть пример</button></div>
+      <div class="uploads">
+        <div class="upload" data-slot="base">
+          <h2>Исходная версия</h2>
+          <div class="preview"><span aria-hidden="true" class="file-icon"></span><canvas hidden></canvas></div>
+          <p class="file-meta">Перетащите PNG или выберите файл</p>
+          <label class="file-picker">Выбрать PNG<input type="file" accept="image/png,.png" aria-label="Выбрать исходную версию"></label>
+          <p class="field-error" hidden></p>
+        </div>
+        <div class="upload" data-slot="candidate">
+          <h2>Новая версия</h2>
+          <div class="preview"><span aria-hidden="true" class="file-icon"></span><canvas hidden></canvas></div>
+          <p class="file-meta">Перетащите PNG или выберите файл</p>
+          <label class="file-picker">Выбрать PNG<input type="file" accept="image/png,.png" aria-label="Выбрать новую версию"></label>
+          <p class="field-error" hidden></p>
+        </div>
+      </div>
+      <div class="file-actions"><p>Два непрозрачных PNG одного размера, до 20 МиБ и 4 Мп каждый.<br>Файлы обрабатываются в вашем браузере.</p>
+        <button class="primary" id="to-regions" disabled>К разметке</button></div>
+    </section>
+    <section id="regions" hidden>
+      <div class="section-head"><div><h1 tabindex="-1">Отметьте ожидаемые правки</h1>
+        <p>Обведите на исходном макете места, которые должны измениться.</p></div>
+        <button class="primary" id="compare" disabled>Сравнить версии</button></div>
+      <div class="workspace">
+        <div class="board">
+          <div class="board-head"><strong>Исходная версия</strong><span id="region-dims"></span></div>
+          <div class="board-body"><canvas id="regions-canvas" aria-label="Исходный макет для разметки"></canvas></div>
+        </div>
+        <aside class="sidebar"><h2>Области</h2>
+          <p id="region-hint">Перетащите указатель по макету. Затем назовите область, например «Дата».</p>
+          <p id="demo-hint" hidden>В примере просили изменить дату и цену. Отметьте обе строки.</p>
+          <form id="region-form" hidden>
+            <label for="region-label">Название новой области</label>
+            <input id="region-label" autocomplete="off" required>
+            <div class="form-buttons"><button class="small primary" type="submit">Добавить</button><button type="button" class="small secondary" id="cancel-region">Отмена</button></div>
+          </form>
+          <ul id="region-list" class="region-list"></ul>
+        </aside>
+      </div>
+    </section>
+    <section id="result" hidden>
+      <div class="section-head"><div><h1 tabindex="-1">Результат проверки</h1>
+        <p>Сверьте новые значения со списком правок клиента.</p></div>
+        <button class="primary" id="export">Скачать отчёт PNG</button></div>
+      <div class="workspace">
+        <div class="board">
+          <div class="board-head view-switch" aria-label="Вид макета">
+            <button type="button" data-view="base" aria-pressed="false">Исходная</button>
+            <button type="button" data-view="candidate" aria-pressed="false">Новая</button>
+            <button type="button" data-view="diff" aria-pressed="true">Различия</button>
+          </div>
+          <div class="board-body"><canvas id="result-canvas" aria-label="Макет с результатами сравнения"></canvas></div>
+        </div>
+        <aside class="sidebar"><h2>Что изменилось</h2>
+          <ul id="verdicts" class="verdicts"></ul>
+          <p id="outside" class="outside"></p>
+          <p id="zero" hidden>Различий не обнаружено.</p>
+        </aside>
+      </div>
+    </section>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>
