@@ -54,10 +54,13 @@
         </div>
         <aside class="sidebar"><h2>Области</h2>
           <p id="region-hint">Перетащите указатель по макету. Затем назовите область, например «Дата».</p>
-          <p id="demo-hint" hidden>В примере просили изменить дату и цену. Отметьте обе строки.</p>
+          <p id="demo-hint" hidden>В примере просили изменить дату и цену. Обведите строки отдельно и назовите их «Дата» и «Цена».</p>
           <form id="region-form" hidden>
             <label for="region-label">Название новой области</label>
             <input id="region-label" autocomplete="off" required>
+            <label class="price-field" id="region-price-field" hidden>Ожидаемая цена, ₽ <span>(необязательно)</span>
+              <input id="region-price" inputmode="decimal" maxlength="18" placeholder="400" autocomplete="off">
+            </label>
             <div class="form-buttons"><button class="small primary" type="submit">Добавить</button><button type="button" class="small secondary" id="cancel-region">Отмена</button></div>
           </form>
           <ul id="region-list" class="region-list"></ul>
@@ -78,7 +81,7 @@
           <div class="board-body"><canvas id="result-canvas" aria-label="Макет с результатами сравнения"></canvas></div>
         </div>
         <aside class="sidebar"><h2>Что изменилось</h2>
-          <ul id="verdicts" class="verdicts"></ul>
+          <ul id="verdicts" class="verdicts" aria-live="polite"></ul>
           <p id="outside" class="outside"></p>
           <p id="zero" hidden>Различий не обнаружено.</p>
         </aside>

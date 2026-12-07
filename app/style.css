@@ -55,6 +55,8 @@ p{margin:0;color:var(--mute);line-height:1.5}
 #demo-hint{padding:8px;background:var(--soft);border-radius:5px;color:#265e54}
 #region-form{border-block:1px solid var(--line);padding:10px 0;margin-bottom:8px}
 #region-form label{font-size:.9rem;font-weight:650}
+.price-field{display:block;margin:4px 0 8px;font-size:.9rem}
+.price-field span{font-weight:400;color:var(--mute)}
 .sidebar input{width:100%;padding:7px 8px;margin:5px 0;border:1px solid var(--line);border-radius:5px;color:var(--ink)}
 .form-buttons{display:flex;gap:7px}
 .small{min-height:34px;padding:5px 9px;font-size:.86rem}
@@ -68,6 +70,9 @@ p{margin:0;color:var(--mute);line-height:1.5}
 .verdicts strong{display:block}
 .verdicts span{color:var(--mute)}
 .verdicts .changed{color:#0a6754}
+.verdicts .price-result{margin:6px 0 0;color:var(--mute);font-size:.9rem}
+.verdicts .price-result.match{color:#0a6754}
+.verdicts .price-result.mismatch{color:var(--rust)}
 .outside{padding:9px;background:var(--warm);border-radius:6px;color:var(--rust)}
 .outside.clear{background:var(--soft);color:#245849}
 .status{margin-top:12px;min-height:1.5em;color:var(--accent);overflow-wrap:anywhere}

@@ -1,5 +1,6 @@
 import {limits, palette} from './config.js';
 import {validDimensions} from './compare.js';
+import {isPriceLabel, priceResultText} from './price.js';
 
 function fail(code) { throw Object.assign(new Error(code), {code}); }
 
@@ -125,8 +126,15 @@ export async function exportReport({base, candidate, regions, result}) {
   drawFrames(artwork, art.width, art.height, candidate, regions);
   const canvas = document.createElement('canvas');
   const pad = 26, artTop = 152, line = 31;
+  const verdictRows = regions.flatMap(({id, label, expectedPrice = null}, i) => {
+    const verdict = id + '. ' + label + ' · ' + verdictLabel(result.regions[i].changed);
+    if (!isPriceLabel(label)) return [verdict];
+    const actual = result.prices?.[id];
+    const price = actual === undefined ? 'Скачано до завершения распознавания цены.' : priceResultText(expectedPrice, actual);
+    return [verdict, '    ' + price];
+  });
   canvas.width = Math.max(700, art.width + pad * 2);
-  canvas.height = artTop + art.height + 73 + regions.length * line;
+  canvas.height = artTop + art.height + 73 + verdictRows.length * line;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -139,12 +147,11 @@ export async function exportReport({base, candidate, regions, result}) {
   ctx.drawImage(art, pad, artTop);
   art.width = art.height = 0;
   const first = artTop + fitted(candidate, limits.reportSide)[1] + 29;
-  regions.forEach(({id, label}, i) => {
-    const value = id + '. ' + label + ' · ' + verdictLabel(result.regions[i].changed);
+  verdictRows.forEach((value, i) => {
     ctx.fillText(shorten(ctx, value, canvas.width - 2 * pad), pad, first + line * i);
   });
   ctx.fillStyle = '#a34825';
-  ctx.fillText('Различающихся пикселей вне рамок: ' + result.outsideChanged.toLocaleString('ru-RU'), pad, first + line * regions.length + 8);
+  ctx.fillText('Различающихся пикселей вне рамок: ' + result.outsideChanged.toLocaleString('ru-RU'), pad, first + line * verdictRows.length + 8);
   try {
     return await new Promise((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG')), 'image/png');

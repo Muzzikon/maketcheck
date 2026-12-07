@@ -1,12 +1,14 @@
 import {limits} from './config.js';
 import {validRegion} from './compare.js';
 import {readImage, drawImage, overlay, drawFrames, verdictLabel, exportReport} from './images.js';
+import {isPriceLabel, parsePrice, priceResultText} from './price.js';
 
 const $ = selector => document.querySelector(selector);
 const ui = {
   status: $('#status'), demo: $('#demo'), toRegions: $('#to-regions'), compare: $('#compare'), export: $('#export'),
   canvas: $('#regions-canvas'), resultCanvas: $('#result-canvas'), regionForm: $('#region-form'),
-  label: $('#region-label'), regions: $('#region-list'), verdicts: $('#verdicts'), outside: $('#outside'),
+  label: $('#region-label'), price: $('#region-price'), priceField: $('#region-price-field'),
+  regions: $('#region-list'), verdicts: $('#verdicts'), outside: $('#outside'),
 };
 const stages = [...document.querySelectorAll('[data-step]')];
 const views = [...document.querySelectorAll('[data-view]')];
@@ -17,6 +19,7 @@ const messages = {
   FILE_LIMIT: 'Максимум 20 МиБ, 4096 пикселей на сторону и 4 Мп на изображение.',
   TRANSPARENCY: 'Экспортируйте PNG с непрозрачным фоном.',
   INVALID_REGION: 'Введите название до 24 символов и укажите область внутри макета.',
+  INVALID_PRICE: 'Введите цену числом, например 400 или 1 250,50.',
   REGION_LIMIT: 'Можно отметить до 10 областей.',
   TIMEOUT: 'Обработка заняла слишком много времени. Попробуйте ещё раз или возьмите PNG меньшего размера.',
   COMPARE_FAILED: 'Не удалось сравнить версии. Попробуйте ещё раз.',
@@ -33,6 +36,8 @@ let draft = null;
 let gesture = null;
 let board = null;
 let frameRequest = 0;
+let priceRun = null;
+let demoPricePrefilled = false;
 
 const readyPair = () => state.base && state.candidate
   && state.base.width === state.candidate.width && state.base.height === state.candidate.height;
@@ -114,12 +119,16 @@ async function run(kind, delay, label, action) {
 }
 
 function resetReview() {
+  priceRun?.abort();
   state.revision++;
   state.regions = [];
   state.result = null;
   state.nextRegionId = 1;
   state.demo = false;
   draft = gesture = null;
+  ui.regionForm.reset();
+  ui.priceField.hidden = true;
+  demoPricePrefilled = false;
   ui.resultCanvas.width = ui.resultCanvas.height = 0;
 }
 
@@ -265,6 +274,7 @@ ui.canvas.addEventListener('pointercancel', interruptDrawing);
 ui.canvas.addEventListener('lostpointercapture', interruptDrawing);
 
 function invalidate() {
+  priceRun?.abort();
   state.revision++;
   state.result = null;
   ui.resultCanvas.width = ui.resultCanvas.height = 0;
@@ -273,11 +283,30 @@ function invalidate() {
 function clearDraft() {
   draft = null;
   ui.regionForm.reset();
+  ui.priceField.hidden = true;
+  demoPricePrefilled = false;
   feedback();
   paintRegions();
   renderRegions();
 }
 $('#cancel-region').addEventListener('click', clearDraft);
+ui.label.addEventListener('input', () => {
+  ui.priceField.hidden = !isPriceLabel(ui.label.value);
+  if (!ui.priceField.hidden && state.demo && !demoPricePrefilled && ui.price.value === '') {
+    ui.price.value = '400';
+    demoPricePrefilled = true;
+  }
+});
+
+function priceInputValue(label, input) {
+  if (!isPriceLabel(label) || input.value.trim() === '') return null;
+  const expected = parsePrice(input.value);
+  if (expected !== null) return expected;
+  feedback(messages.INVALID_PRICE, true);
+  input.focus();
+  return undefined;
+}
+
 ui.regionForm.addEventListener('submit', event => {
   event.preventDefault();
   if (!draft) return;
@@ -286,6 +315,8 @@ ui.regionForm.addEventListener('submit', event => {
     feedback(messages.INVALID_REGION, true);
     return;
   }
+  region.expectedPrice = priceInputValue(region.label, ui.price);
+  if (region.expectedPrice === undefined) return;
   state.regions.push(region);
   state.nextRegionId++;
   invalidate();
@@ -304,12 +335,26 @@ function renderRegions() {
     const input = document.createElement('input');
     input.value = region.label;
     title.append(input);
+    const priceField = document.createElement('label');
+    priceField.className = 'price-field';
+    priceField.textContent = 'Ожидаемая цена, ₽';
+    priceField.hidden = !isPriceLabel(region.label);
+    const price = document.createElement('input');
+    price.inputMode = 'decimal';
+    price.maxLength = 18;
+    price.placeholder = 'Необязательно';
+    if (region.expectedPrice !== null) price.value = String(region.expectedPrice / 100).replace('.', ',');
+    priceField.append(price);
     const actions = document.createElement('div');
     actions.className = 'actions';
     const rename = document.createElement('button');
     rename.type = 'button';
     rename.className = 'small secondary';
-    rename.textContent = 'Сохранить имя';
+    rename.textContent = priceField.hidden ? 'Сохранить имя' : 'Сохранить';
+    input.addEventListener('input', () => {
+      priceField.hidden = !isPriceLabel(input.value);
+      rename.textContent = priceField.hidden ? 'Сохранить имя' : 'Сохранить';
+    });
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'small secondary';
@@ -320,13 +365,18 @@ function renderRegions() {
         feedback(messages.INVALID_REGION, true);
         return;
       }
-      if (region.label === edited.label) return;
-      region.label = edited.label;
+      edited.expectedPrice = priceInputValue(edited.label, price);
+      if (edited.expectedPrice === undefined || (region.label === edited.label && region.expectedPrice === edited.expectedPrice)) return;
+      Object.assign(region, edited);
+      if (!isPriceLabel(edited.label)) price.value = '';
       invalidate();
-      feedback('Название области сохранено.');
+      feedback('Область сохранена.');
       updateControls();
     });
     input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') rename.click();
+    });
+    price.addEventListener('keydown', event => {
       if (event.key === 'Enter') rename.click();
     });
     remove.addEventListener('click', () => {
@@ -337,7 +387,7 @@ function renderRegions() {
       renderRegions();
     });
     actions.append(rename, remove);
-    item.append(title, actions);
+    item.append(title, priceField, actions);
     ui.regions.append(item);
   }
   updateControls();
@@ -347,6 +397,7 @@ ui.compare.addEventListener('click', async () => {
   if (!readyPair() || !state.regions.length || draft || state.active) return;
   let worker;
   try {
+    priceRun?.abort();
     state.result = await run('compare', limits.compareMs, 'Сравниваем изображения…', operation => new Promise((resolve, reject) => {
       worker = new Worker(new URL('./compare-worker.js', import.meta.url), {type: 'module'});
       worker.addEventListener('message', ({data}) => {
@@ -365,12 +416,36 @@ ui.compare.addEventListener('click', async () => {
     state.view = 'diff';
     feedback();
     showStep('result');
+    const regions = state.regions.filter(region => isPriceLabel(region.label));
+    if (regions.length) void checkPrices(state.result, state.candidate, regions);
   } catch (error) {
     feedback(failureMessage(error, 'COMPARE_FAILED'), true);
   } finally {
     worker?.terminate();
   }
 });
+
+async function checkPrices(result, image, regions) {
+  const controller = new AbortController();
+  priceRun = controller;
+  const refresh = () => {
+    if (state.result === result && state.step === 'result') renderVerdicts();
+  };
+  result.prices = Object.create(null);
+  try {
+    const {recognizePrices} = await import('./price-ocr.js');
+    await recognizePrices(image, regions, controller.signal, (id, value) => {
+      result.prices[id] = value;
+      refresh();
+    });
+  } catch {
+    // The pixel-by-pixel result remains usable if the model cannot load or run.
+  } finally {
+    for (const {id} of regions) result.prices[id] ??= null;
+    if (priceRun === controller) priceRun = null;
+    refresh();
+  }
+}
 
 function renderResult() {
   const image = state.view === 'base' ? state.base : state.candidate;
@@ -380,8 +455,12 @@ function renderResult() {
   if (state.view === 'diff') overlay(ctx, width, height, image, state.result.difference);
   drawFrames(ctx, width, height, image, state.regions);
   for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
+  renderVerdicts();
+}
+
+function renderVerdicts() {
   ui.verdicts.replaceChildren();
-  state.regions.forEach(({id, label}, i) => {
+  state.regions.forEach(({id, label, expectedPrice}, i) => {
     const item = document.createElement('li');
     const heading = document.createElement('strong');
     const verdict = document.createElement('span');
@@ -390,6 +469,14 @@ function renderResult() {
     verdict.textContent = verdictLabel(changed);
     verdict.classList.toggle('changed', changed);
     item.append(heading, verdict);
+    if (isPriceLabel(label)) {
+      const actual = state.result.prices?.[id];
+      const detail = document.createElement('p');
+      detail.className = 'price-result';
+      if (actual != null && expectedPrice !== null) detail.classList.add(actual === expectedPrice ? 'match' : 'mismatch');
+      detail.textContent = priceResultText(expectedPrice, actual);
+      item.append(detail);
+    }
     ui.verdicts.append(item);
   });
   const count = state.result.outsideChanged;
